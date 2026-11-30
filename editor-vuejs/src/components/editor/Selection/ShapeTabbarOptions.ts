@@ -9,7 +9,8 @@ import {
   TextEffects24Filled,
 } from "@vicons/fluent";
 import { Brightness4Outlined, BrightnessAutoOutlined } from "@vicons/material";
-import { Dimensions, TextResize } from "@vicons/tabler";
+import { Dimensions, Sitemap, TextResize } from "@vicons/tabler";
+import { selectedSmartArt } from "./smartArtSelection";
 import { computed } from "vue";
 
 export const shapeTabbarItems = computed(() => [
@@ -24,6 +25,7 @@ export const shapeTabbarItems = computed(() => [
       "lineformat",
       "shapeoptions",
       "pictureoptions",
+      "smartartformat",
     ],
   },
   {
@@ -41,6 +43,13 @@ export const shapeTabbarItems = computed(() => [
 ]);
 
 export const subTabbarItems = computed(() => [
+  {
+    label: "SmartArt",
+    tooltip: "SmartArt",
+    taskpane: "smartartformat",
+    icon: Sitemap,
+    show: !!selectedSmartArt.value,
+  },
   {
     tooltip: "Fill",
     taskpane: "shapefill",

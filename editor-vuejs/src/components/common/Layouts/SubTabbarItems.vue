@@ -2,7 +2,7 @@
   <div class="sub-tabbar">
     <ToolbarItem
       v-for="item in items"
-      :key="item.label"
+      :key="item.taskpane"
       :label="item.label"
       :tooltip="item.tooltip"
       :icon="item.icon"

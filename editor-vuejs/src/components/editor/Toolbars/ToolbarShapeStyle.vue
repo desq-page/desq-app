@@ -3,7 +3,9 @@
     quaternary
     :onClick="
       (e) => {
-        if (isSvgPicture(piniaSelect().selShpFormat)) {
+        if (selectedSmartArt) {
+          toggleTaskPane('smartartformat');
+        } else if (isSvgPicture(piniaSelect().selShpFormat)) {
           toggleTaskPane('shapefill');
         } else if (
           piniaSelect().selShpFormat?.$_otag == 'pic' ||
@@ -35,6 +37,7 @@
         'shapefx',
         'shapeoptions',
         'pictureoptions',
+        'smartartformat',
       ].includes(piniaInfo().currentTaskPane)
     "
     :disabled
@@ -55,6 +58,7 @@
 </template>
 <script setup lang="ts">
 import { piniaInfo, piniaSelect } from "@/lib/common/store";
+import { selectedSmartArt } from "../Selection/smartArtSelection";
 import { toggleTaskPane } from "@/lib/main/utils";
 import { isSvgPicture } from "@/lib/main/svgPaint";
 import ToolbarItem from "./ToolbarItem.vue";

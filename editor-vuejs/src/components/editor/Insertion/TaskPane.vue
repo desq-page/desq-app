@@ -9,6 +9,7 @@
     <!-- <InsertionPanel /> -->
     <div id="taskPane" :class="$style.taskPane" :style="taskPanePos">
       <div :class="$style.insertPanel" v-if="piniaInfo().currentTaskPane">
+        <SmartArtPane v-if="piniaInfo().currentTaskPane === 'smartartformat'" />
         <ShapeOptions v-if="piniaInfo().currentTaskPane == 'shapeoptions'" />
         <ShapeFill v-if="piniaInfo().currentTaskPane == 'shapefill'" />
         <InsertAutoShapes v-if="piniaInfo().currentTaskPane == 'insertAutoshapes'" />
@@ -71,6 +72,8 @@
 </template>
 
 <script setup lang="ts">
+import SmartArtPane from "../Selection/SmartArtPane.vue";
+import { selectedSmartArt } from "../Selection/smartArtSelection";
 import { piniaInfo, piniaResize, piniaSelect } from "@/lib/common/store";
 import SettingsPanel from "@/components/editor/Dialogs/SettingsPanel.vue";
 import SizingPanel from "@/components/editor/Dialogs/SizingPanel.vue";
@@ -152,11 +155,14 @@ watch(
       piniaInfo().setCurTaskPane("formatslide");
     } else if ((piniaInfo().currentTaskPane == "formatslide" ||
       piniaInfo().currentTaskPane == "slidepictureoptions")&& sel) {
-      if (textPanels.includes(piniaInfo().lastTaskPane) && !sel.txBody) {
+      if ((textPanels.includes(piniaInfo().lastTaskPane) && !sel.txBody) ||
+          (piniaInfo().lastTaskPane === "smartartformat" && !selectedSmartArt.value)) {
         piniaInfo().setCurTaskPane("shapefill")
       } else {
         piniaInfo().setCurTaskPane(piniaInfo().lastTaskPane || "shapefx");
       }
+    } else if (piniaInfo().currentTaskPane === "smartartformat" && !selectedSmartArt.value) {
+      piniaInfo().setCurTaskPane("shapefill");
     } else if (isTextPanels && !sel.txBody) {
       piniaInfo().setCurTaskPane("shapefx");
     } else if (piniaInfo().currentTaskPane == "pictureoptions" && sel && !sel.blipFill) {
@@ -238,6 +244,7 @@ function isShapePanels() {
         "lineformat",
         "shapeoptions",
         "shapefx",
+        "smartartformat",
       ].includes(piniaInfo().currentTaskPane);
 }
 </script>

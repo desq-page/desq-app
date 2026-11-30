@@ -66,6 +66,9 @@
           /> -->
 
           <!-- <ToolbarItem type="divider" v-if="piniaResize().windowWidth >= 800" /> -->
+          <ToolbarItem v-if="selectedChartId" caption="Edit Chart" tooltip="Edit Chart" :icon="ChartBar"
+            :disabled="piniaSlides().masterView || !!piniaInfo().useGrid"
+            :onClick="() => openChart(selectedChartId)" />
           <ToolbarShapeStyle
             :disabled="
               !(
@@ -155,19 +158,20 @@
             tooltip="Insert Table"
             :disabled="!!piniaInfo().useGrid"
           />
-          <InsertionItem
-            v-for="menu in inserts"
-            :key="menu.label"
-            :label="menu.label"
-            :icon="menu.icon"
-            :taskpane="menu.taskpane"
-            :id="menu.testId"
-            :classStr="menu.classStr"
-            :tooltip="menu.tooltip"
-            :disabled="!!piniaInfo().useGrid"
-            :onClick="menu.onClick"
-            width="60px"
+          <ToolbarItem
+            caption="SmartArt"
+            tooltip="Insert SmartArt"
+            :icon="Sitemap"
+            :disabled="piniaSlides().masterView || !!piniaInfo().useGrid"
+            :onClick="() => showSmartArtDialog = true"
           />
+          <InsertSmartArt v-if="showSmartArtDialog" v-model:show="showSmartArtDialog" />
+          <ToolbarItem caption="Chart" tooltip="Insert Chart" :icon="ChartBar"
+            :disabled="piniaSlides().masterView || !!piniaInfo().useGrid"
+            :onClick="() => openChart()" />
+          <ToolbarItem v-if="selectedChartId" caption="Edit Chart" tooltip="Edit Chart" :icon="ChartBar"
+            :disabled="piniaSlides().masterView || !!piniaInfo().useGrid"
+            :onClick="() => openChart(selectedChartId)" />
           <ToolbarItem type="divider" v-if="piniaResize().windowWidth >= 769" />
           <ToolbarItem
             caption="&nbsp;&nbsp;Link&nbsp;&nbsp;"
@@ -471,6 +475,7 @@
           :disabled="!!piniaInfo().useGrid"
         />
     </div>
+    <ChartEditor v-if="showChart" v-model:show="showChart" :shape-id="chartId" />
   </div>
 </template>
 
@@ -491,8 +496,10 @@ import {
 } from "@/lib/common/store";
 
 import ToolbarItem from "./ToolbarItem.vue";
+import InsertSmartArt from "../Insertion/InsertSmartArt.vue";
 import InsertHtmlSlide from "../Dialogs/InsertHtmlSlide.vue";
 import AiGen from "../Dialogs/AiGen.vue";
+const showSmartArtDialog = ref(false);
 const showHtmlSlideDialog = ref(false);
 const showAiGenDialog = ref(false);
 import TableDimensionPicker from "./TableDimensionPicker.vue";
@@ -547,10 +554,11 @@ import {
 } from "@vicons/fluent";
 import FileMenu from "./FileMenu.vue";
 // import ZoomToolbar from "./ZoomToolbar.vue";
-import { ChartBar, Ruler, TriangleSquareCircle } from "@vicons/tabler";
+import { ChartBar, Ruler, Sitemap, TriangleSquareCircle } from "@vicons/tabler";
 import { changeLayout, editMaster } from "shared-vuejs/api/master";
 import { NTabPane, NTabs } from "naive-ui";
-import InsertionItem from "../Insertion/InsertionItem.vue";
+import ChartEditor from "../Charts/ChartEditor.vue";
+import { chartId, showChart, openChart, selectedChartId } from "../Charts/chartDialog";
 import ToolbarText from "../Text/ToolbarText.vue";
 import ToolbarShapeStyle from "./ToolbarShapeStyle.vue";
 import ToolbarAlign from "./ToolbarAlign.vue";
@@ -570,7 +578,7 @@ import { WindowCloseRegular } from "@vicons/fa";
 import ToolbarClipboard from "./ToolbarClipboard.vue";
 import { pasteShape } from "shared-vuejs/api/clipboard";
 import { toggleTaskPane } from "@/lib/main/utils.js";
-import { drawChart, drawTable } from "shared-vuejs/api/drawSpecialshapes.js";
+import { drawTable } from "shared-vuejs/api/drawSpecialshapes.js";
 import AutoShapes from "../AutoShapes/AutoShapes.vue";
 import TextShapes from "../AutoShapes/TextShapes.vue";
 import { array2hex } from "shared-vuejs/api/colorUtils.js";
@@ -780,46 +788,6 @@ const tableOptions = [{
     },
   }),
 }];
-
-const inserts = [
-  // {
-  //   label: "Media",
-  //   icon: Image24Regular,
-  //   taskpane: "mediaPanel",
-  //   classStr: "InsertShapes",
-  //   tooltip: "Insert Images & Videos",
-  // },
-  // {
-  //   label: "Shapes",
-  //   icon: TriangleSquareCircle,
-  //   taskpane: "insertAutoshapes",
-  //   testId: "menuShapes",
-  //   classStr: "InsertShapes",
-  //   tooltip: "Insert AutoShapes",
-  // },
-  // {
-  //   label: "Texts",
-  //   icon: TextT24Filled,
-  //   taskpane: "texts",
-  //   classStr: "InsertShapes",
-  //   tooltip: "Insert Texts",
-  // },
-  {
-    label: "Chart",
-    icon: ChartBar,
-    tooltip: "Insert Chart",
-    onClick: () => {
-      drawChart()
-    }
-  },
-  // {
-  //   label: "Widgets",
-  //   icon: Hierarchy,
-  //   taskpane: "objects",
-  //   classStr: "InsertShapes",
-  //   tooltip: "Insert Widgets",
-  // },
-];
 
 const ShapeOptions = [
   {

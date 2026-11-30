@@ -76,6 +76,8 @@ import { toggleTaskPane } from "@/lib/main/utils.js";
 import { rmbgUsingXenova } from "./ToolbarUtils";
 import { ImageAltText24Regular, Image24Regular, ScanText24Filled, VideoBackgroundEffect20Filled } from "@vicons/fluent";
 import { isSvgPicture } from "@/lib/main/svgPaint";
+import { ChartBar } from "@vicons/tabler";
+import { openChart, selectedChartId } from "../Charts/chartDialog";
 import { aiEditOptions } from "./shapeContextMenuOptions";
 
 const props = defineProps({
@@ -93,6 +95,16 @@ const props = defineProps({
 // );
 
 const ShapeContextMenuOptions = computed(() => [
+  {
+    label: "Edit Chart",
+    key: "edit-chart",
+    icon: ChartBar,
+    show: !!selectedChartId.value && !piniaInfo().useGrid,
+    onClick: () => {
+      piniaInfo().setCurPopup("");
+      openChart(selectedChartId.value);
+    },
+  },
   
   {
     label: "Manage",
