@@ -9,11 +9,20 @@ const source = ref("");
 const error = ref("");
 const frame = ref();
 let closed = false;
-const relay = event => {
-  if (window.parent === window) return;
-  if (event.source === frame.value?.contentWindow && event.data?.cmd === "exitPresentation") {
+function exitPresentation() {
+  if (window.parent !== window) {
     window.parent.postMessage({ cmd: "exitPresentation" }, "*");
-  } else if (event.source === frame.value?.contentWindow && Number.isInteger(event.data?.slideIndex)) {
+  } else if (params.previewWindow === "1") {
+    window.close();
+  }
+}
+const relay = event => {
+  if (event.source === frame.value?.contentWindow && event.data?.cmd === "exitPresentation") {
+    exitPresentation();
+    return;
+  }
+  if (window.parent === window) return;
+  if (event.source === frame.value?.contentWindow && Number.isInteger(event.data?.slideIndex)) {
     window.parent.postMessage({ slideIndex: event.data.slideIndex }, "*");
   } else if (event.source === frame.value?.contentWindow && event.data?.scriptVariables) {
     window.parent.postMessage({ scriptVariables: event.data.scriptVariables }, "*");
@@ -21,10 +30,11 @@ const relay = event => {
     frame.value?.contentWindow.postMessage(event.data, "*");
   }
 };
+function focusPreview() {
+  if (params.previewWindow === "1" && window.parent === window) frame.value?.focus();
+}
 const exitOnEscape = event => {
-  if (event.key === "Escape" && window.parent !== window) {
-    window.parent.postMessage({ cmd: "exitPresentation" }, "*");
-  }
+  if (event.key === "Escape") exitPresentation();
 };
 onMounted(async () => {
   window.addEventListener("message", relay);
@@ -51,7 +61,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <iframe v-if="source" ref="frame" :src="source" sandbox="allow-scripts" allowfullscreen
+  <iframe v-if="source" ref="frame" :src="source" @load="focusPreview" sandbox="allow-scripts" allowfullscreen
     title="Presentation preview" style="position:fixed;inset:0;width:100%;height:100%;border:0" />
   <p v-else-if="error" role="status">{{ error }}</p>
   <div v-else class="player-loading" role="status" aria-label="Loading presentation">

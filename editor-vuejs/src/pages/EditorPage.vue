@@ -1,6 +1,6 @@
 <template>
   <div :class="$style.designermain" @dragover.self.prevent>
-    <ToolbarTop @present="presentation?.start()" />
+    <ToolbarTop @present="startPresentationPreview" />
     <StatusBar />
     <div
       ref="loadingBarTargetRef"
@@ -20,7 +20,6 @@
     <ToolbarBottom />
   </div>
   <GenerateLLM />
-  <PresentSlide ref="presentation" />
   <PublishSlide />
   <DataEditor />
   <ChangeLayout v-if="piniaSlides().changeLayout" />
@@ -51,7 +50,7 @@ import StatusBar from "@/components/editor/Toolbars/StatusBar.vue";
 import g from "shared-vuejs/api/global";
 import { genId, gid } from "shared-vuejs/api/utility";
 import { loadFile } from "shared-vuejs/api/load";
-import PresentSlide from "@/components/editor/Publish/PresentSlide.vue";
+import { usePresentationPreview } from "@/lib/main/usePresentationPreview";
 import PublishSlide from "@/components/editor/Publish/PublishSlide.vue";
 import PhotopeaIframe from "@/components/editor/Dialogs/PhotopeaIframe.vue";
 
@@ -77,7 +76,7 @@ const NewFile = defineAsyncComponent(
   () => import("@/components/editor/Dialogs/NewFile.vue"),
 );
 
-const presentation = ref<InstanceType<typeof PresentSlide> | null>(null);
+const startPresentationPreview = usePresentationPreview();
 const loadingBarTargetRef = ref(null);
 g.globalDialog = useDialog();
 
