@@ -1,119 +1,159 @@
 <template>
-  <div class="list" @drop="(e) => moveElem(e, null, 1000)">
-    <div
-      class="thumbRow"
-      :style="{
-        height: genThumbHeight(thumb) + 10 + 'px',
-      }"
-      :class="[
-        {
-          thumbActive: isActive(thumb),
-        },
-        { thumbCurrent: thumb.id == piniaSlides().slideId },
-        {
-          thumbMultiSelected: piniaSlides().multiSelected?.includes(thumb.id),
-        },
-        {
-          thumbHidden: thumb.hidden,
-        },
-        handleDropClasses(thumb),
-      ]"
-      v-for="(thumb, index) in thumbList"
-      :key="thumb.id || genId()"
-      :data-slideid="thumb.id"
-      :draggable="!getSlidesMasterView()"
-      @dragstart.self="(e) => pickupElem(e, thumb, index)"
-      @dragover.prevent="(e) => showDropPlace(e, thumb, index)"
-      @dragenter.prevent
-      @drop="(e) => moveElem(e, thumb, index)"
-      @dragend.prevent="dragEndClear()"
-    >
+  <div class="list" @dragover.self="allowDrop" @drop.self="dropSlides($event, {})">
+    <template v-for="(thumb, index) in thumbList" :key="thumb.id">
+      <button type="button" v-for="section in sectionHeaders.get(index)" :key="section.id"
+        class="section-header" :class="{ 'section-drop': overSection === section.id }"
+        :aria-expanded="!collapsedSections.has(section.id)" @click="toggleSection(section.id)"
+        @mouseup.right.stop @contextmenu.prevent.stop="openSectionMenu($event, section.id)"
+        @keydown.shift.f10.prevent.stop="openSectionMenu($event, section.id)"
+        @keydown.context-menu.prevent.stop="openSectionMenu($event, section.id)"
+        @dragover.stop="showSectionDrop($event, section.id)"
+        @dragleave.self="overSection = ''"
+        @drop.stop="dropSlides($event, { sectionId: section.id })">
+        <span class="section-caret" aria-hidden="true">{{ collapsedSections.has(section.id) ? '▸' : '▾' }}</span>
+        {{ section.name }}
+      </button>
       <div
-        class="list__elem"
-        :class="{
-          'list__elem--is-dragged': dragedElem && thumb.id === dragedElem.id,
+        class="thumbRow"
+        :style="{
+          height: genThumbHeight(thumb) + 10 + 'px',
         }"
-        v-if="getSlidesMasterView() || (+index >= +start && +index <= +end)"
-        :key="index"
+        :class="[
+          {
+            thumbActive: isActive(thumb),
+          },
+          { thumbCurrent: thumb.id == piniaSlides().slideId },
+          {
+            thumbMultiSelected: piniaSlides().multiSelected?.includes(thumb.id),
+          },
+          {
+            thumbHidden: thumb.hidden,
+          },
+          handleDropClasses(thumb),
+        ]"
+        :data-slideid="thumb.id"
+        :data-thumb-index="index"
+        :hidden="collapsedSections.has(thumb.sectionId)"
+        :draggable="!getSlidesMasterView()"
+        @dragstart.self="pickupElem($event, thumb)"
+        @dragover.stop="showDropPlace($event, thumb)"
+        @drop.stop="dropSlides($event, { slideId: thumb.id, after: isAfter($event) })"
+        @dragend="dragEndClear"
       >
-        <div class="btn-drag" v-if="!getSlidesMasterView()">
-          <span>{{ thumb.order }}</span>
-        </div>
-        <img
-          :id="`thumb-${thumb.id}`"
-          :src="`${genThumbUrl(thumb.id)}`"
-          draggable="false"
-          :style="{
-            width: genThumbWidth(thumb) + 'px',
-            height: genThumbHeight(thumb) + 'px',
-            left: thumb.master ? 0 : '30px',
-            cursor: 'pointer',
-            opacity: thumb.show == 0 ? 0.5 : 1,
+        <div
+          class="list__elem"
+          :class="{
+            'list__elem--is-dragged': dragedElem && thumb.id === dragedElem.id,
           }"
-          @mousedown.stop="(e) => onMouseDown(e, thumb.id)"
-          :title="thumb.title"
-        />
-        <span
-          v-if="thumb.show == 0"
-          class="thumbStop"
-          :style="{ left: thumb.master ? '10px' : '40px' }"
-          role="img"
-          aria-label="Hidden slide"
-          title="Hidden slide"
+          v-if="getSlidesMasterView() || (+index >= +start && +index <= +end)"
+          :key="index"
         >
-          <Prohibited24Filled aria-hidden="true" />
-        </span>
-        <div class="slideTitle">
-          {{
-            thumb.id == getSlidesSlideId()
-              ? getSlideInfo()?.title
-              : thumb.title
-          }}
-        </div>
-        <!-- <NButton
-          secondary
-          class="thumbMenu"
-          v-if="isActive(thumb)"
-          :onClick="
-            (e) => {
-              toggleTaskPane('formatslide');
-            }
-          "
-          :disabled="!!piniaInfo().useGrid"
-        >
-          <template #icon>
-            <NIcon size="24"><DocumentSettings16Regular /></NIcon>
-          </template>
-        </NButton> -->
-        <div class="thumbMenu">
-          <ToolbarItem
-            quaternary
-            :icon="StarHalf24Filled"
-            :color="thumb.transition?.ef ? 'green' : '#cdcdcd'"
-            tooltip="Transition"
-            :size="18"
-            button-size="small"
-            :onClick="() => selectTransition(thumb.id)"
+          <div class="btn-drag" v-if="!getSlidesMasterView()">
+            <span>{{ thumb.order }}</span>
+          </div>
+          <img
+            :id="`thumb-${thumb.id}`"
+            :src="`${genThumbUrl(thumb.id)}`"
+            draggable="false"
+            :style="{
+              width: genThumbWidth(thumb) + 'px',
+              height: genThumbHeight(thumb) + 'px',
+              left: thumb.master ? 0 : '30px',
+              cursor: 'pointer',
+              opacity: thumb.show == 0 ? 0.5 : 1,
+            }"
+            @mousedown.stop="(e) => onMouseDown(e, thumb.id)"
+            @click="selectAfterClick($event, thumb.id)"
+            :title="thumb.title"
           />
-          <ToolbarItem
-            quaternary
-            :icon="CursorClick20Regular"
-            :color="thumb.transition?.advClick ? 'green' : '#cdcdcd'"
-            tooltip="Advance"
-            :size="22"
-            button-size="small"
-            :onClick="() => selectTransition(thumb.id)"
-          />
+          <span
+            v-if="thumb.show == 0"
+            class="thumbStop"
+            :style="{ left: thumb.master ? '10px' : '40px' }"
+            role="img"
+            aria-label="Hidden slide"
+            title="Hidden slide"
+          >
+            <Prohibited24Filled aria-hidden="true" />
+          </span>
+          <div class="slideTitle">
+            {{
+              thumb.id == getSlidesSlideId()
+                ? getSlideInfo()?.title
+                : thumb.title
+            }}
+          </div>
+          <!-- <NButton
+            secondary
+            class="thumbMenu"
+            v-if="isActive(thumb)"
+            :onClick="
+              (e) => {
+                toggleTaskPane('formatslide');
+              }
+            "
+            :disabled="!!piniaInfo().useGrid"
+          >
+            <template #icon>
+              <NIcon size="24"><DocumentSettings16Regular /></NIcon>
+            </template>
+          </NButton> -->
+          <div class="thumbMenu">
+            <ToolbarItem
+              quaternary
+              :icon="StarHalf24Filled"
+              :color="thumb.transition?.ef ? 'green' : '#cdcdcd'"
+              tooltip="Transition"
+              :size="18"
+              button-size="small"
+              :onClick="() => selectTransition(thumb.id)"
+            />
+            <ToolbarItem
+              quaternary
+              :icon="CursorClick20Regular"
+              :color="thumb.transition?.advClick ? 'green' : '#cdcdcd'"
+              tooltip="Advance"
+              :size="22"
+              button-size="small"
+              :onClick="() => selectTransition(thumb.id)"
+            />
+          </div>
+          <!-- <NIcon
+            size="20"
+            class="thumbMenu"
+            v-if="thumb.transition"
+            @click="toggleTaskPane('transition')"
+            ><Lightning
+          /></NIcon> -->
         </div>
-        <!-- <NIcon
-          size="20"
-          class="thumbMenu"
-          v-if="thumb.transition"
-          @click="toggleTaskPane('transition')"
-          ><Lightning
-        /></NIcon> -->
       </div>
-    </div>
+    </template>
+    <button type="button" v-for="section in sectionHeaders.get(thumbList.length)" :key="section.id"
+      class="section-header" :class="{ 'section-drop': overSection === section.id }"
+      :aria-expanded="!collapsedSections.has(section.id)" @click="toggleSection(section.id)"
+      @mouseup.right.stop @contextmenu.prevent.stop="openSectionMenu($event, section.id)"
+      @keydown.shift.f10.prevent.stop="openSectionMenu($event, section.id)"
+      @keydown.context-menu.prevent.stop="openSectionMenu($event, section.id)"
+      @dragover.stop="showSectionDrop($event, section.id)"
+      @dragleave.self="overSection = ''"
+      @drop.stop="dropSlides($event, { sectionId: section.id })">
+      <span class="section-caret" aria-hidden="true">{{ collapsedSections.has(section.id) ? '▸' : '▾' }}</span>
+      {{ section.name }}
+    </button>
+    <NDropdown v-if="sectionMenu" trigger="manual" placement="bottom-start" :show="true"
+      :x="sectionMenu.x" :y="sectionMenu.y"
+      :options="sectionMenuOptions" @select="selectSectionCommand" @clickoutside="sectionMenu = null"
+      @update:show="show => { if (!show) sectionMenu = null; }" />
+    <NModal :show="!!renamingSection" preset="card" :title="translate('Rename Section')"
+      style="width: min(420px, calc(100vw - 24px))" @update:show="show => { if (!show) renamingSection = null; }">
+      <form class="section-rename" @submit.prevent="applySectionName" @keydown.esc.prevent="renamingSection = null" @keydown.stop @keyup.stop @paste.stop>
+        <NInput v-model:value="sectionName" autofocus :aria-label="translate('Section name')" />
+        <div class="section-actions">
+          <NButton @click="renamingSection = null">{{ translate('Cancel') }}</NButton>
+          <NButton attr-type="submit" type="primary" :disabled="!sectionName.trim()">{{ translate('Rename') }}</NButton>
+        </div>
+      </form>
+    </NModal>
   </div>
 </template>
 
@@ -122,7 +162,9 @@ import { updateFile, getSelectEditingTextObject, getSlidesMasterView, getSlidesM
 
 import { isWordDocument } from "shared-vuejs/api/save-document";
 import { wordMasterId } from "shared-vuejs/api/master";
-import { nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { NButton, NDropdown, NInput, NModal } from "naive-ui";
+import { translate } from "@/lib/i18n";
 import {
   piniaInfo,
   piniaResize,
@@ -130,7 +172,7 @@ import {
 } from "@/lib/common/store";
 import { genThumbUrl, saveDexie, saveThumb } from "shared-vuejs/api/dbutils";
 
-import { genId, gid } from "shared-vuejs/api/utility";
+import { gid } from "shared-vuejs/api/utility";
 import {
   activeSlideHeight,
   activeSlideWidth,
@@ -139,7 +181,8 @@ import {
 import ToolbarItem from "../Toolbars/ToolbarItem.vue";
 import { CursorClick20Regular, StarHalf24Filled, Prohibited24Filled } from "@vicons/fluent";
 import { deselectAll } from "shared-vuejs/api/handle";
-import { deepUnref } from "@/components/vue-utils/unref";
+import { sectionAssignments, sectionHeaderPositions, moveSlidesToSection, renameSlideSection, removeSlideSection } from "./slideSections.mjs";
+import { showError } from "shared-vuejs/api/utils";
 
 
 const props = defineProps({
@@ -153,9 +196,83 @@ const props = defineProps({
   },
 });
 
+const emit = defineEmits<{ visibilityChange: [] }>();
+const collapsedSections = ref(new Set<string>());
+let sectionsFileId: string | undefined;
+
+function toggleSection(id: string) {
+  if (collapsedSections.value.has(id)) collapsedSections.value.delete(id);
+  else collapsedSections.value.add(id);
+  emit("visibilityChange");
+}
+
 const thumbList = ref([] as any);
 const dragedElem = ref(null as any);
-const overElem = ref(null as any);
+const overElem = ref<{ id: string; after: boolean }>();
+const overSection = ref("");
+const sections = ref<{ id: string; name: string }[]>([]);
+type SectionTarget = { id: string; fileId: string };
+const sectionMenu = ref<(SectionTarget & { x: number; y: number }) | null>(null);
+const renamingSection = ref<SectionTarget | null>(null);
+const sectionName = ref("");
+const sectionMenuOptions = computed(() => [
+  { label: translate("Rename Section"), key: "rename" },
+  { label: translate("Remove Section"), key: "remove" },
+]);
+
+function openSectionMenu(event: MouseEvent | KeyboardEvent, id: string) {
+  const fileId = getFileInfo()?.id;
+  if (!fileId || getSlidesMasterView() || piniaInfo().useGrid) return;
+  piniaInfo().setCurPopup("");
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  const x = "clientX" in event ? event.clientX : rect.left;
+  const y = "clientY" in event ? event.clientY : rect.bottom;
+  sectionMenu.value = { id, fileId, x, y };
+}
+
+function selectSectionCommand(command: string) {
+  const target = sectionMenu.value;
+  sectionMenu.value = null;
+  const file = getFileInfo();
+  if (!target || file?.id !== target.fileId) return;
+  const section = file.slideSections?.find(section => section.id === target.id);
+  if (!section) return;
+  if (command === "rename") {
+    sectionName.value = section.name;
+    renamingSection.value = target;
+  } else if (command === "remove") {
+    void saveSectionChange(removeSlideSection(file.slides, file.slideSections, target.id));
+  }
+}
+
+function applySectionName() {
+  const target = renamingSection.value;
+  const file = getFileInfo();
+  if (!target || file?.id !== target.fileId || !sectionName.value.trim()) return;
+  renamingSection.value = null;
+  void saveSectionChange(renameSlideSection(file.slides, file.slideSections ?? [], target.id, sectionName.value));
+}
+
+async function saveSectionChange(patch: ReturnType<typeof renameSlideSection>) {
+  if (!patch || getSlidesMasterView() || piniaInfo().useGrid) return;
+  updateFile(patch);
+  try {
+    await saveDexie({ skipGenerateThumb: true });
+  } catch (cause) {
+    showError(cause instanceof Error ? cause.message : String(cause));
+  }
+}
+
+const sectionHeaders = computed(() => {
+  const positions = sectionHeaderPositions(thumbList.value, sections.value);
+  const headers = new Map<number, typeof sections.value>();
+  for (const section of sections.value) {
+    const position = positions.get(section.id)!;
+    if (!headers.has(position)) headers.set(position, []);
+    headers.get(position)!.push(section);
+  }
+  return headers;
+});
 
 let observer;
 
@@ -234,7 +351,14 @@ async function updateThumbList() {
     sldType = "layouts";
   }
 
-  const slides = getFileInfo()?.[sldType];
+  const file = getFileInfo();
+  if (sectionsFileId !== file?.id) {
+    sectionsFileId = file?.id;
+    collapsedSections.value.clear();
+  }
+  sections.value = sldType === "slides" ? file?.slideSections ?? [] : [];
+  const entries = file?.[sldType] ?? [];
+  const slides = sections.value.length ? sectionAssignments(entries, sections.value) : entries;
   // const fileId = getFileInfo().id;
 
   for (let i = 0; i < slides?.length; i++) {
@@ -244,6 +368,7 @@ async function updateThumbList() {
       _thumbList.push({
         id: sldInfo.id,
         parentid: sldInfo.parentid,
+        sectionId: sldInfo.sectionId,
         width: activeSlideWidth(),
         height: activeSlideHeight(),
         order: i + 1,
@@ -272,6 +397,7 @@ async function updateThumbList() {
     thumbList.value = layouts;
   } else {
     thumbList.value = _thumbList;
+    emit("visibilityChange");
   }
   // nextTick(updateThumbs);
   scrollToSlide();
@@ -329,14 +455,12 @@ watch(() => piniaInfo().useGrid, () => {
 
 function scrollToSlide() {
   setTimeout(() => {
-    const el: any = document.querySelector(".thumbActive");
+    const el: any = document.querySelector(".thumbActive:not([hidden])");
     if (el) {
       const navi: any = document.querySelector(".navi");
+      if (!navi) return;
       const elTop = el.offsetTop - navi.scrollTop;
-      if (
-        navi &&
-        (elTop > navi.offsetHeight - 40 || elTop < navi.offsetTop - 40)
-      ) {
+      if (elTop > navi.offsetHeight - 40 || elTop < navi.offsetTop - 40) {
         navi.scrollTop = el.offsetTop - 40;
       }
     }
@@ -389,92 +513,76 @@ async function selectTransition(id) {
 }
 
 function handleDropClasses(item: any) {
-  if (!overElem.value || !overElem.value?.id) {
-    return "";
-  }
-  if (overElem.value.id === item.id && item.order < dragedElem.value?.order) {
-    console.log("before");
-    return "drop-place drop-place--before";
-  }
-  if (overElem.value.id === item.id && item.order > dragedElem.value?.order) {
-    console.log("after");
-    return "drop-place drop-place--after";
+  if (overElem.value?.id === item.id) {
+    return overElem.value?.after ? "drop-place drop-place--after" : "drop-place drop-place--before";
   }
 }
 
 function dragEndClear() {
-  console.log("dragEnd");
   dragedElem.value = null;
-  overElem.value = null;
-  let sldType = "slides";
-  if (getSlidesMasterView()) {
-    sldType = "layouts";
-  }
-  // Step 1: Create a map from id to its order
-  const orderMap: any = new Map(
-    thumbList.value.map((item, index) => [item.id, index]),
-  );
-
-  const slides = deepUnref(getFileInfo()[sldType]);
-
-  // Step 2: Sort arrToSort using the order from the map
-  slides.sort((a, b) => {
-    return orderMap.get(a.id) - orderMap.get(b.id);
-  });
-  updateFile({
-    [sldType]: slides,
-  });
-  saveDexie();
+  overElem.value = undefined;
+  overSection.value = "";
 }
 
-let startY;
-
-function pickupElem(event: any, elem: any, index: number) {
-  if (elem.master) return;
-  event.dataTransfer.dropEffect = "move";
-  event.dataTransfer.effectAllowed = "move";
-  const img = event.target.querySelector("img");
-  console.log(event);
-  startY = event.offsetY;
-  event.dataTransfer.setDragImage(img, event.offsetX - 25, event.offsetY);
-  // event.target.scrollIntoViewIfNeeded();
-  dragedElem.value = { ...elem };
+function pickupElem(event: DragEvent, thumb: any) {
+  const transfer = event.dataTransfer;
+  if (thumb.master || !transfer) return;
+  transfer.effectAllowed = "move";
+  transfer.setData("text/plain", thumb.id);
+  const row = event.currentTarget as HTMLElement;
+  const img = row.querySelector("img");
+  if (img) {
+    const bounds = img.getBoundingClientRect();
+    transfer.setDragImage(img, Math.max(0, event.clientX - bounds.left), Math.max(0, event.clientY - bounds.top));
+  }
+  dragedElem.value = { id: thumb.id, fileId: getFileInfo()?.id };
 }
-function showDropPlace(event: any, elem: any, index: number) {
-  if (Math.abs(event.offsetY - startY) < 10) {
-    overElem.value = null;
-    return;
-  }
-  if (!elem || !dragedElem.value) return;
-  if (elem.id !== dragedElem.value.id) {
-    overElem.value = { ...elem };
-  } else {
-    overElem.value = null;
-  }
-}
-function moveElem(event: any, elem: any, index: number) {
-  console.log(event);
-  if (Math.abs(event.offsetY - startY) < 10) return;
-  if (index == 1000) {
-    // drag on the list, append to end
-    elem = thumbList.value[thumbList.value.length - 1];
-    index = thumbList.value.length - 1;
-  }
-  event.stopPropagation();
-  console.log(index, elem, dragedElem.value);
-  if (!elem || !dragedElem.value) return;
-  console.log(`moveElem: event: ${event} | elem: ${elem} | index: ${index}`);
-  thumbList.value = thumbList.value.filter(
-    (item: any) => item.id !== dragedElem.value.id,
-  );
 
-  thumbList.value.splice(index, 0, { ...dragedElem.value });
-  thumbList.value.forEach(
-    (item: any, index: number) => (item.order = index + 1),
-  );
+function isAfter(event: DragEvent) {
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  return event.clientY >= rect.top + rect.height / 2;
+}
+
+function allowDrop(event: DragEvent) {
+  if (!dragedElem.value) return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+}
+
+function showDropPlace(event: DragEvent, thumb: any) {
+  if (!dragedElem.value || dragedElem.value.id === thumb.id) return;
+  allowDrop(event);
+  overSection.value = "";
+  overElem.value = { id: thumb.id, after: isAfter(event) };
+}
+
+function showSectionDrop(event: DragEvent, sectionId: string) {
+  if (!dragedElem.value) return;
+  allowDrop(event);
+  overElem.value = undefined;
+  overSection.value = sectionId;
+}
+
+async function dropSlides(event: DragEvent, target: { sectionId?: string; slideId?: string; after?: boolean }) {
+  const drag = dragedElem.value;
+  const file = getFileInfo();
+  if (!drag || !file || file.id !== drag.fileId || getSlidesMasterView()) return;
+  event.preventDefault();
+  dragEndClear();
+  const selected = getSlidesMultiSelected() ?? [];
+  const ids = selected.includes(drag.id) ? selected : [drag.id];
+  const slides = moveSlidesToSection(file.slides, file.slideSections ?? [], ids, target);
+  if (!slides) return;
+  updateFile({ slides });
+  try {
+    await saveDexie({ skipGenerateThumb: true });
+  } catch (cause) {
+    showError(cause instanceof Error ? cause.message : String(cause));
+  }
 }
 
 function onMouseDown(e, id) {
+  if (e.button === 0 && !e.shiftKey && !e.ctrlKey && getSlidesMultiSelected()?.includes(id)) return;
   if (
     (!getSlidesMultiSelected()?.includes(id) &&
       getSlidesSlideId() !== id) ||
@@ -487,6 +595,10 @@ function onMouseDown(e, id) {
   // }
 }
 
+function selectAfterClick(event: MouseEvent, id: string) {
+  if (!event.shiftKey && !event.ctrlKey && getSlidesMultiSelected()?.includes(id)) selectThumb(event, id);
+}
+
 // function showContextMenu(e) {
 //   piniaInfo().curPopupXY = { x: e.pageX, y: e.pageY + 10 };
 //   piniaInfo().curPopupId = "popover-slide-options";
@@ -494,6 +606,30 @@ function onMouseDown(e, id) {
 </script>
 
 <style scoped>
+.section-rename { display: grid; gap: 12px; }
+.section-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.section-header {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  cursor: pointer;
+  text-align: start;
+  border: 0;
+  min-height: 30px;
+  padding: 6px 8px;
+  border-bottom: 1px solid #bdc6d3;
+  background: #e1e8f2;
+  color: #243653;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.section-caret { margin-inline-end: 4px; pointer-events: none; }
+.section-header.section-drop {
+  background: #bed7ff;
+  box-shadow: inset 0 0 0 2px #245ba5;
+}
+
 .thumbStop {
   position: absolute;
   top: 10px;

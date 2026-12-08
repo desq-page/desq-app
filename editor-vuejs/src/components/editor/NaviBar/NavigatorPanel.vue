@@ -11,7 +11,7 @@
       ref="navi"
       @mouseup="showSlideContextMenu"
     >
-      <ThumbTable :start="start" :end="end" />
+      <ThumbTable :start="start" :end="end" @visibility-change="refreshThumbRange" />
     </div>
   </div>
 </template>
@@ -19,18 +19,12 @@
 import { getSlidesMasterView } from "shared-vuejs/editor";
 
 // import { hideActiveMenu } from "shared-vuejs/api/layout";
-import { ref } from "vue";
+import { nextTick, ref } from "vue";
 import ThumbTable from "./ThumbTable.vue";
 import { useDebounceFn } from "@vueuse/core";
 import {
-  activeSlideHeight,
-  activeSlideWidth,
-} from "shared-vuejs/api/slide";
-import {
   showSlideContextMenu,
 } from "@/lib/main/contextmenu";
-
-import { piniaResize } from "@/lib/common/store.js";
 
 const start = ref(0);
 const end = ref(10);
@@ -50,23 +44,34 @@ defineProps({
 //   }
 // }
 
-function onScroll(e) {
-  // hideActiveMenu();
-  if (!getSlidesMasterView()) {
-    useDebounceFn(() => updateThumbPos(e), 300)();
-  }
+const onScroll = useDebounceFn(() => updateThumbRange(), 100);
+
+async function refreshThumbRange() {
+  await nextTick();
+  updateThumbRange();
 }
 
-function updateThumbPos(e) {
-  if (!e.target) return;
-  const thumbHeight =
-    (piniaResize().THUMBWIDTH * activeSlideHeight()) / activeSlideWidth() + 10;
-  const currentSldIdx = Math.round(e.target.scrollTop / thumbHeight) || 0;
-  const lastSldIdx =
-    currentSldIdx + Math.round(e.target.offsetHeight / thumbHeight) + 15 || 16;
-
-  start.value = Math.max(0, currentSldIdx - 15 || 0);
-  end.value = Math.max(lastSldIdx, 15);
+function updateThumbRange() {
+  const panel = navi.value as HTMLElement | undefined;
+  if (getSlidesMasterView() || !panel) return;
+  const rows = panel.querySelectorAll<HTMLElement>(".thumbRow:not([hidden])");
+  if (!rows.length) return;
+  // Section headings have variable heights, so use the rendered row offsets.
+  function rowAt(offset: number) {
+    let first = 0;
+    let last = rows.length;
+    while (first < last) {
+      const middle = (first + last) >>> 1;
+      const row = rows[middle];
+      if (row.offsetTop + row.offsetHeight <= offset) first = middle + 1;
+      else last = middle;
+    }
+    return first;
+  }
+  const first = Math.max(0, rowAt(panel.scrollTop) - 15);
+  const last = Math.min(rows.length - 1, rowAt(panel.scrollTop + panel.clientHeight) + 15);
+  start.value = Number(rows[first].dataset.thumbIndex);
+  end.value = Number(rows[last].dataset.thumbIndex);
 }
 </script>
 <style scoped>

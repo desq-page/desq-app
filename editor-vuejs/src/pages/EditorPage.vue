@@ -43,7 +43,7 @@ import CenterPane from "@/components/editor/CenterPane.vue";
 import TaskPane from "@/components/editor/Insertion/TaskPane.vue";
 import LoadingModule from "@/pages/LoadingModule.vue";
 import "shared-vuejs/api/listeners";
-import { ref, useCssModule, onMounted, onBeforeMount } from "vue";
+import { ref, useCssModule, onMounted } from "vue";
 
 import { piniaInfo, piniaSlides, piniaShapes } from "@/lib/common/store";
 import StatusBar from "@/components/editor/Toolbars/StatusBar.vue";
@@ -76,11 +76,13 @@ const NewFile = defineAsyncComponent(
   () => import("@/components/editor/Dialogs/NewFile.vue"),
 );
 
+const route = useRoute();
 const startPresentationPreview = usePresentationPreview();
 const loadingBarTargetRef = ref(null);
 g.globalDialog = useDialog();
 
-onBeforeMount(async () => {
+// The child canvas is mounted before the file starts selecting its first slide.
+onMounted(async () => {
   let done = false;
   setTimeout(() => {
     if (!done) {
@@ -88,7 +90,7 @@ onBeforeMount(async () => {
     }
   }, 300);
   // resetAllStores();
-  const fileId = useRoute().params.id;
+  const fileId = route.params.id;
   let fileInfo = await loadFile(fileId);
   if (!fileInfo) {
     if (!isDockerBackend) {

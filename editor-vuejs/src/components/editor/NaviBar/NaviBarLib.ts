@@ -1,3 +1,7 @@
+import { insertSlideSection } from "./slideSections.mjs";
+import { contextSlideId } from "@/lib/main/contextmenu";
+import { translate } from "@/lib/i18n";
+import { Sitemap } from "@vicons/tabler";
 import { updateFile, updateSlide, getInfoUseGrid, getSlidesMasterView, getSlidesMultiSelected, getSlidesSlideId, getFileInfo, getSlideInfo } from "shared-vuejs/editor";
 import { saveDexie, saveSlideDB } from "shared-vuejs/api/dbutils";
 import g from "shared-vuejs/api/global";
@@ -158,6 +162,27 @@ async function doInsertSlide() {
 }
 
 export const slideOptions = computed(() => [
+  {
+    label: "Insert Section",
+    key: "insert-section",
+    icon: Sitemap,
+    show: !getSlidesMasterView() && !isWordDocument(getFileInfo(), [getSlideInfo()]) &&
+      !["xlsx", "pdf"].includes(getFileInfo()?.sourceFormat),
+    disabled: !!getInfoUseGrid(),
+    onClick: async () => {
+      const file = getFileInfo();
+      if (!file?.slides?.length || getSlidesMasterView() || getInfoUseGrid()) return;
+      const patch = insertSlideSection(file.slides, file.slideSections ?? [], contextSlideId || getSlidesSlideId(),
+        { id: genId(), name: `${translate("Section")} ${(file.slideSections?.length ?? 0) + 1}` });
+      if (!patch) return;
+      updateFile(patch);
+      try {
+        await saveDexie({ skipGenerateThumb: true });
+      } catch (cause) {
+        showError(cause instanceof Error ? cause.message : String(cause));
+      }
+    },
+  },
   // {
   //   key: "header",
   //   type: "render",
